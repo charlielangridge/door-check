@@ -60,7 +60,7 @@ test('detaching a shared relationship removes stale management and document auth
     $fixture = adultPortalFixture(true);
     ChildAdultSite::query()->where('adult_id', $fixture['adult']->id)->update(['document_responsible' => true]);
     $fixture['child']->adults()->detach($fixture['adult']->id);
-    expect(app(ParentDocuments::class)->recipients($fixture['site']))->toHaveCount(0);
+    expect(resolve(ParentDocuments::class)->recipients($fixture['site']))->toHaveCount(0);
     $this->withSession($fixture['session'])->post(route('adult-portal.updates.store', $fixture['site']->slug), [
         'kind' => 'child', 'child_id' => $fixture['child']->id, 'name' => 'Unauthorised', 'date_of_birth' => '2020-01-01',
     ])->assertForbidden();
@@ -79,10 +79,10 @@ test('removing an adult at one nursery preserves their other nursery association
     $this->withSession($fixture['session'])->from(route('adult-portal.index'))->post(route('adult-portal.updates.store', $fixture['site']->slug), [
         'kind' => 'remove_adult', 'child_id' => $fixture['child']->id, 'adult_id' => $other->id,
     ])->assertRedirect()->assertSessionHasNoErrors();
-    app(ParentDetailsUpdates::class)->review(ParentUpdate::query()->where('kind', 'remove_adult')->sole(), User::factory()->create(), ['action' => 'approve_update']);
+    resolve(ParentDetailsUpdates::class)->review(ParentUpdate::query()->where('kind', 'remove_adult')->sole(), User::factory()->create(), ['action' => 'approve_update']);
     $this->assertDatabaseHas('adult_child', ['adult_id' => $other->id, 'child_id' => $fixture['child']->id]);
     $this->assertDatabaseHas('child_adult_sites', ['site_id' => $fixture['site']->id, 'child_id' => $fixture['child']->id, 'adult_id' => $other->id, 'is_linked' => false]);
-    expect(app(ParentDetailsUpdates::class)->canManage($otherProfile, $otherSite, $fixture['child']))->toBeTrue();
+    expect(resolve(ParentDetailsUpdates::class)->canManage($otherProfile, $otherSite, $fixture['child']))->toBeTrue();
     $this->get(route('adult-portal.index'))->assertOk()->assertInertia(fn (Assert $page) => $page->has('sites.0.children.0.adults', 1)->where('updates.1.payload', []));
 });
 
@@ -109,7 +109,7 @@ test('a photo proposal cannot overwrite a newer staff photo', function (): void 
         'new_photo' => UploadedFile::fake()->image('proposed.jpg'),
     ])->assertRedirect()->assertSessionHasNoErrors();
     $newer = $fixture['child']->addMedia(UploadedFile::fake()->image('newer-staff.jpg'))->toMediaCollection('photo', 'local');
-    expect(fn () => app(ParentDetailsUpdates::class)->review(ParentUpdate::query()->sole(), User::factory()->create(), ['action' => 'approve_update']))
+    expect(fn () => resolve(ParentDetailsUpdates::class)->review(ParentUpdate::query()->sole(), User::factory()->create(), ['action' => 'approve_update']))
         ->toThrow(ValidationException::class);
     expect($fixture['child']->fresh()->getMedia('photo')->sortBy('id')->last()->id)->toBe($newer->id);
     expect(ParentUpdate::query()->sole()->status)->toBe('pending');
@@ -137,7 +137,7 @@ test('permanent return link does not expose family details and login links are s
     Mail::fake();
     $fixture = adultPortalFixture();
     $access = $fixture['access'];
-    $portal = app(AdultPortalAccess::class);
+    $portal = resolve(AdultPortalAccess::class);
     $this->get($portal->returnUrl($access))->assertOk()->assertInertia(fn (Assert $page) => $page->component('Parents/Access')->where('mode', 'request')->missing('adult')->missing('children'));
     $this->get(route('adult-portal.index'))->assertUnauthorized();
     $link = $portal->sendLink($access);

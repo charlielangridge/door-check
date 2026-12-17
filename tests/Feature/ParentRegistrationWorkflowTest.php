@@ -50,7 +50,7 @@ test('non-list adult input is rejected instead of creating an unusable draft', f
     $payload = parentRegistrationPayload();
     $payload['adults'] = [1 => $payload['adults'][0]];
     $this->withSession(['parent_registration' => [$registration->uuid => $registration->access_key]])
-        ->post(app(ParentRegistrationWorkflow::class)->url($registration), $payload)->assertInvalid('adults');
+        ->post(resolve(ParentRegistrationWorkflow::class)->url($registration), $payload)->assertInvalid('adults');
     $this->assertDatabaseCount('adult_accesses', 0);
     expect($registration->fresh()->status)->toBe('invited');
 });
@@ -60,7 +60,7 @@ test('returned registrations can correct provisional adult DOBs and retain empty
     $site = Site::factory()->create();
     $staff = parentRegistrationStaff($site);
     $registration = ParentRegistration::factory()->create(['site_id' => $site->id, 'email' => 'morgan@example.test']);
-    $workflow = app(ParentRegistrationWorkflow::class);
+    $workflow = resolve(ParentRegistrationWorkflow::class);
     $url = $workflow->url($registration);
     $payload = parentRegistrationPayload();
     unset($payload['adults'][0]['also_known_as']);
@@ -89,7 +89,7 @@ test('staff can review and serve parent and child photos from a saved draft', fu
     $site = Site::factory()->create();
     $staff = parentRegistrationStaff($site);
     $registration = ParentRegistration::factory()->create(['site_id' => $site->id, 'email' => 'morgan@example.test']);
-    $url = app(ParentRegistrationWorkflow::class)->url($registration);
+    $url = resolve(ParentRegistrationWorkflow::class)->url($registration);
     $payload = parentRegistrationPayload();
     $childPhoto = UploadedFile::fake()->image('child.jpg', 20, 20);
     $adultPhoto = UploadedFile::fake()->image('adult.jpg', 40, 40);
@@ -134,7 +134,7 @@ test('a missing staged photo can be returned for corrections without approving t
     $site = Site::factory()->create();
     $staff = parentRegistrationStaff($site);
     $registration = ParentRegistration::factory()->create(['site_id' => $site->id, 'email' => 'morgan@example.test']);
-    $url = app(ParentRegistrationWorkflow::class)->url($registration);
+    $url = resolve(ParentRegistrationWorkflow::class)->url($registration);
     $this->withSession(['parent_registration' => [$registration->uuid => $registration->access_key]])->from($url)
         ->post($url, [...parentRegistrationPayload(), 'new_photo' => UploadedFile::fake()->image('child.jpg')])
         ->assertRedirect()->assertSessionHasNoErrors();
@@ -159,7 +159,7 @@ test('failed approval removes copied media while preserving the staged photo for
     $staff = parentRegistrationStaff($site);
     Adult::factory()->hasAttached($site, [], 'sites')->create(['name' => 'Morgan Parent', 'date_of_birth' => '1985-05-10']);
     $registration = ParentRegistration::factory()->create(['site_id' => $site->id, 'email' => 'morgan@example.test']);
-    $url = app(ParentRegistrationWorkflow::class)->url($registration);
+    $url = resolve(ParentRegistrationWorkflow::class)->url($registration);
     $payload = parentRegistrationPayload();
     $payload['new_photo'] = UploadedFile::fake()->image('child.jpg');
     $this->withSession(['parent_registration' => [$registration->uuid => $registration->access_key]])->from($url)->post($url, $payload)->assertRedirect()->assertSessionHasNoErrors();
@@ -182,7 +182,7 @@ test('a mail failure after submission commits does not delete the saved photo', 
     });
     $payload = parentRegistrationPayload();
     $payload['new_photo'] = UploadedFile::fake()->image('saved-child.jpg');
-    $url = app(ParentRegistrationWorkflow::class)->url($registration);
+    $url = resolve(ParentRegistrationWorkflow::class)->url($registration);
     $this->withSession(['parent_registration' => [$registration->uuid => $registration->access_key]])->from($url)->post($url, $payload)->assertServerError();
     $registration->refresh();
     expect($registration->status)->toBe('submitted');
@@ -192,7 +192,7 @@ test('a mail failure after submission commits does not delete the saved photo', 
 test('invitation hides family details until DOB verification and locks after five failures', function (): void {
     Mail::fake();
     $registration = ParentRegistration::factory()->create(['child_name' => 'Hidden Child']);
-    $url = app(ParentRegistrationWorkflow::class)->url($registration);
+    $url = resolve(ParentRegistrationWorkflow::class)->url($registration);
     $this->get($url)->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertInertia(fn (Assert $page) => $page
         ->component('Parents/Registration')->where('verified', false)->where('payload', null)->where('siteName', null));
     for ($attempt = 0; $attempt < 5; $attempt++) {
@@ -208,7 +208,7 @@ test('parents save drafts and submit once without creating operational people un
     $site = Site::factory()->create();
     $staff = parentRegistrationStaff($site);
     $registration = ParentRegistration::factory()->create(['site_id' => $site->id, 'email' => 'morgan@example.test']);
-    $url = app(ParentRegistrationWorkflow::class)->url($registration);
+    $url = resolve(ParentRegistrationWorkflow::class)->url($registration);
     $this->from($url)->post($url, ['action' => 'verify', 'date_of_birth' => '2020-04-12'])->assertRedirect($url);
     $payload = parentRegistrationPayload();
     $this->from($url)->post($url, [...$payload, 'action' => 'draft'])->assertSessionHasNoErrors();
@@ -239,7 +239,7 @@ test('resending preserves a same-recipient draft but never exposes it to a repla
     $site = Site::factory()->create();
     $staff = parentRegistrationStaff($site);
     $registration = ParentRegistration::factory()->create(['site_id' => $site->id, 'status' => 'draft', 'payload' => ['name' => 'Private draft']]);
-    $workflow = app(ParentRegistrationWorkflow::class);
+    $workflow = resolve(ParentRegistrationWorkflow::class);
     $original = $workflow->url($registration);
     $workflow->resend($registration, $staff);
     $registration->refresh();
@@ -252,7 +252,7 @@ test('resending preserves a same-recipient draft but never exposes it to a repla
 
 test('registration requires each adult DOB phone relationship and nominated adults email', function (): void {
     $registration = ParentRegistration::factory()->create(['email' => 'morgan@example.test']);
-    $url = app(ParentRegistrationWorkflow::class)->url($registration);
+    $url = resolve(ParentRegistrationWorkflow::class)->url($registration);
     $payload = parentRegistrationPayload();
     unset($payload['adults'][0]['date_of_birth'], $payload['adults'][0]['phone'], $payload['adults'][0]['relationship']);
     $this->withSession(['parent_registration' => [$registration->uuid => $registration->access_key]])
@@ -280,7 +280,7 @@ test('possible duplicates require staff choices and linking does not overwrite a
     $adult = Adult::factory()->hasAttached($site, [], 'sites')->create(['name' => 'Morgan Parent', 'date_of_birth' => '1985-05-10', 'phone' => 'Keep this']);
     $child->adults()->attach($adult, ['relationship' => 'Parent', 'authorised_to_collect' => false]);
     $registration = ParentRegistration::factory()->create(['site_id' => $site->id, 'email' => 'morgan@example.test']);
-    $url = app(ParentRegistrationWorkflow::class)->url($registration);
+    $url = resolve(ParentRegistrationWorkflow::class)->url($registration);
     $this->withSession(['parent_registration' => [$registration->uuid => $registration->access_key]])->from($url)
         ->post($url, parentRegistrationPayload())->assertSessionHasNoErrors();
     $registration->refresh();

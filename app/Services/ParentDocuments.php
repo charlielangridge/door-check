@@ -10,6 +10,7 @@ use App\Models\ParentRegistration;
 use App\Models\Site;
 use App\Models\SiteDocument;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -119,7 +120,7 @@ class ParentDocuments
             ->where('document_responsible', true)->where('is_linked', true)
             ->whereExists(fn ($query) => $query->selectRaw('1')->from('adult_child')->whereColumn('adult_child.adult_id', 'child_adult_sites.adult_id')->whereColumn('adult_child.child_id', 'child_adult_sites.child_id'))
             ->whereIn('child_id', $site->children()->wherePivot('is_active', true)->wherePivot('is_approved', true)->select('children.id'))
-            ->select('adult_id'))->whereHas('adult.sites', fn ($query) => $query->whereKey($site->id)->where('site_adult.access_suspended', false))
+            ->select('adult_id'))->whereHas('adult.sites', fn (Builder $query): Builder => $query->whereKey($site->id)->where('site_adult.access_suspended', false))
             ->orderBy('id')->get();
     }
 

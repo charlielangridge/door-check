@@ -28,26 +28,24 @@ class ChildController extends Controller
             'registrationDuplicates' => session('registration_duplicates', ['child' => null, 'adults' => []]),
             'registeredChildUuid' => session('registered_child_uuid'),
             'inactive' => $inactive,
-            'children' => $site->children->sortBy('last_name')->sortBy('first_name')->values()->map(function (Child $child) use ($site, $excluded): array {
-                return [
-                    'name' => $child->name,
-                    'photo' => $this->photo($child, $site),
-                    'uuid' => $child->uuid,
-                    'date_of_birth' => $child->date_of_birth->toDateString(),
-                    'age' => $child->date_of_birth->age,
-                    'also_known_as' => $child->also_known_as ?? [],
-                    'adults' => $child->adults->whereNotIn('id', $excluded->get($child->id, collect())->pluck('adult_id')->all())->map(fn (Adult $adult): array => [
-                        'id' => $adult->id,
-                        'name' => $adult->name,
-                        'email' => $adult->email,
-                        'phone' => $adult->phone,
-                        'date_of_birth' => $adult->date_of_birth->toDateString(),
-                        'also_known_as' => $adult->also_known_as ?? [],
-                        'photo' => $this->photo($adult, $site),
-                        'relationship' => $adult->getRelation('pivot')->getAttribute('relationship'),
-                    ])->values(),
-                ];
-            }),
+            'children' => $site->children->sortBy('last_name')->sortBy('first_name')->values()->map(fn (Child $child): array => [
+                'name' => $child->name,
+                'photo' => $this->photo($child, $site),
+                'uuid' => $child->uuid,
+                'date_of_birth' => $child->date_of_birth->toDateString(),
+                'age' => $child->date_of_birth->age,
+                'also_known_as' => $child->also_known_as ?? [],
+                'adults' => $child->adults->whereNotIn('id', $excluded->get($child->id, collect())->pluck('adult_id')->all())->map(fn (Adult $adult): array => [
+                    'id' => $adult->id,
+                    'name' => $adult->name,
+                    'email' => $adult->email,
+                    'phone' => $adult->phone,
+                    'date_of_birth' => $adult->date_of_birth->toDateString(),
+                    'also_known_as' => $adult->also_known_as ?? [],
+                    'photo' => $this->photo($adult, $site),
+                    'relationship' => $adult->getRelation('pivot')->getAttribute('relationship'),
+                ])->values(),
+            ]),
         ]);
     }
 

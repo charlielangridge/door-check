@@ -160,7 +160,7 @@ class ParentRegistrationWorkflow
                         }
                     }
                     unset($adult);
-                    $this->documents->accept($access, $registration->site, array_values(array_map('intval', $data['documents'] ?? [])));
+                    $this->documents->accept($access, $registration->site, array_values(array_map(intval(...), $data['documents'] ?? [])));
                 }
                 $registration->update([
                     'payload' => $payload, 'status' => $access ? 'submitted' : 'draft',
@@ -270,7 +270,7 @@ class ParentRegistrationWorkflow
     /** @return list<array{id: int, name: string}> */
     private function matches(Adult|Child $person, Site $site, string $name, string $dob): array
     {
-        return array_values($person->newQuery()->whereHas('sites', fn ($query) => $query->whereKey($site->id))
+        return array_values($person->newQuery()->whereHas('sites', fn (Builder $query): Builder => $query->whereKey($site->id))
             ->whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower(trim($name))])->whereDate('date_of_birth', $dob)
             ->orderBy('id')->get()->map(fn ($match): array => ['id' => $match->id, 'name' => $match->name])->all());
     }

@@ -2,9 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\Adult;
-use App\Models\Child;
-use App\Models\Site;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 
@@ -25,7 +22,6 @@ class DatabaseSeeder extends Seeder
             'password' => bcrypt('password'),
             'email_verified_at' => now(),
         ])->assignRole('super-admin');
-
 
         User::create([
             'name' => 'MJ Day',

@@ -22,7 +22,7 @@ test('changed documents preserve acceptance evidence and block registration appr
     $staff = User::factory()->create();
     $access = AdultAccess::factory()->create();
     $other = AdultAccess::factory()->create();
-    $documents = app(ParentDocuments::class);
+    $documents = resolve(ParentDocuments::class);
     $first = $documents->publish($site, $staff, ['title' => 'Terms', 'markdown' => 'Version one', 'requires_acceptance' => true]);
     $documents->accept($access, $site, [$first->id]);
     $registration = ParentRegistration::factory()->create([
@@ -33,7 +33,7 @@ test('changed documents preserve acceptance evidence and block registration appr
         ]],
     ]);
     expect($documents->outstanding($registration))->toHaveCount(1);
-    expect(fn () => app(ParentRegistrationWorkflow::class)->approve($registration, $staff, ['revision' => 1, 'is_active' => true]))
+    expect(fn () => resolve(ParentRegistrationWorkflow::class)->approve($registration, $staff, ['revision' => 1, 'is_active' => true]))
         ->toThrow(ValidationException::class);
     $documents->accept($other, $site, [$first->id]);
     expect($documents->outstanding($registration))->toBe([]);
@@ -52,7 +52,7 @@ test('document requests go once to nominated adults with active children and exc
     Mail::fake();
     $site = Site::factory()->create();
     $staff = User::factory()->create();
-    $documents = app(ParentDocuments::class);
+    $documents = resolve(ParentDocuments::class);
     $documents->publish($site, $staff, ['title' => 'Terms', 'markdown' => 'Terms', 'requires_acceptance' => true]);
     $eligible = null;
     foreach ([[true, true], [false, true], [true, false]] as [$active, $responsible]) {
@@ -78,11 +78,11 @@ test('document-only links require the recipient DOB and become unusable after ac
     $site = Site::factory()->create();
     $staff = User::factory()->create();
     $profile = AdultAccess::factory()->create();
-    $version = app(ParentDocuments::class)->publish($site, $staff, ['title' => 'Private terms', 'markdown' => 'Required text', 'requires_acceptance' => true]);
+    $version = resolve(ParentDocuments::class)->publish($site, $staff, ['title' => 'Private terms', 'markdown' => 'Required text', 'requires_acceptance' => true]);
     ParentRegistration::factory()->create(['site_id' => $site->id, 'status' => 'submitted', 'payload' => ['name' => 'Jamie', 'adults' => [
         ['name' => $profile->name, 'email' => $profile->email, 'access_id' => $profile->id, 'document_responsible' => true],
     ]]]);
-    $link = app(AdultPortalAccess::class)->sendLink($profile, 'documents', $site->id);
+    $link = resolve(AdultPortalAccess::class)->sendLink($profile, 'documents', $site->id);
     $url = URL::temporarySignedRoute('adult-links.show', $link->expires_at, ['link' => $link->uuid]);
     $this->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page->where('verified', false)->where('documents', []));
     $this->from($url)->post($url, ['date_of_birth' => '2020-04-12'])->assertInvalid('date_of_birth');
@@ -101,7 +101,7 @@ test('document publication requires its own permission and strips unsafe Markdow
     $this->actingAs($staff)->withSession(['staff_signed_in_at' => now()->timestamp])
         ->post(route('staff.documents.store', $site->slug), ['action' => 'publish'])->assertForbidden();
     $this->assertDatabaseCount('site_documents', 0);
-    $documents = app(ParentDocuments::class);
+    $documents = resolve(ParentDocuments::class);
     $documents->publish($site, $staff, ['title' => 'Terms', 'markdown' => '<script>alert(1)</script> [unsafe](javascript:alert(1))', 'requires_acceptance' => true]);
     $html = $documents->display($site)[0]['html'];
     expect($html)->not->toContain('<script>')->not->toContain('href="javascript:');

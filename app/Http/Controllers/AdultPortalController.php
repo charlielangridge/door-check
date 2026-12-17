@@ -12,6 +12,7 @@ use App\Models\Site;
 use App\Services\AdultPortalAccess;
 use App\Services\ParentDetailsUpdates;
 use App\Services\ParentDocuments;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -34,7 +35,7 @@ class AdultPortalController extends Controller
                 'id' => $site->id, 'name' => $site->name, 'slug' => $site->slug,
                 'canAcceptDocuments' => $documents->mayAccept($access, $site),
                 'documents' => $documents->mayAccept($access, $site) ? $documents->display($site, $access) : [],
-                'children' => $site->children()->whereHas('adults', fn ($query) => $query->whereKey($access->adult_id))
+                'children' => $site->children()->whereHas('adults', fn (Builder $query): Builder => $query->whereKey($access->adult_id))
                     ->whereNotIn('children.id', ChildAdultSite::query()->where('site_id', $site->id)->where('adult_id', $access->adult_id)->where('is_linked', false)->select('child_id'))
                     ->with(['adults' => fn ($query) => $query->whereHas('sites', fn ($query) => $query->whereKey($site->id))
                         ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('child_adult_sites as exclusions')->where('exclusions.site_id', $site->id)->where('exclusions.is_linked', false)

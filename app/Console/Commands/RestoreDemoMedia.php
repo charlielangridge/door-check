@@ -45,14 +45,10 @@ class RestoreDemoMedia extends Command
             }
 
             $stream = fopen($source, 'rb');
-            if ($stream === false) {
-                throw new RuntimeException('Cannot read bundled demo asset: '.$filename);
-            }
+            throw_if($stream === false, RuntimeException::class, 'Cannot read bundled demo asset: '.$filename);
 
             try {
-                if (! $storage->put($media->getPathRelativeToRoot(), $stream)) {
-                    throw new RuntimeException('Cannot restore bundled demo asset: '.$filename);
-                }
+                throw_unless($storage->put($media->getPathRelativeToRoot(), $stream), RuntimeException::class, 'Cannot restore bundled demo asset: '.$filename);
             } finally {
                 fclose($stream);
             }

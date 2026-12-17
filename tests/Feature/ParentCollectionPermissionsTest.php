@@ -64,7 +64,7 @@ test('postgres discovery excludes inactive children at only the affected nursery
     $child = Child::factory()->hasAttached($site, ['is_active' => false], 'sites')->create(['name' => 'Exact Nursery Child']);
     $otherSite = Site::factory()->create();
     $child->sites()->attach($otherSite->id);
-    $finder = app(CollectionRequestCandidateFinder::class);
+    $finder = resolve(CollectionRequestCandidateFinder::class);
     expect($finder->find(CollectionRequestMatchPerson::Child, 'Exact Nursery Child', $site->id)['candidates'])->toBe([]);
     expect(array_column($finder->find(CollectionRequestMatchPerson::Child, 'Exact Nursery Child', $otherSite->id)['candidates'], 'id'))->toContain($child->id);
 })->skip(fn (): bool => DB::getDriverName() !== 'pgsql', 'PostgreSQL trigram discovery requires a PostgreSQL test database.');

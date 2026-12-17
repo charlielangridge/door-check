@@ -58,25 +58,23 @@ class StaffParentRegistrationController extends Controller
                     'submitted_by' => $update->access->name,
                     'adult_matches' => $update->kind === 'add_adult' ? $site->adults()->whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower(trim($update->payload['name']))])->whereDate('date_of_birth', $update->payload['date_of_birth'])->get(['adults.id', 'name']) : [],
                 ]) : [],
-            'children' => $site->children()->with('adults')->orderBy('name')->get()->map(function (Child $child) use ($members, $rightsByPerson, $profiles, $currentDocuments, $accepted): array {
-                return [
-                    'id' => $child->id, 'uuid' => $child->uuid, 'name' => $child->name, 'is_active' => $child->getRelation('pivot')->getAttribute('is_active'),
-                    'adults' => $child->adults->whereIn('id', $members->modelKeys())->map(function (Adult $adult) use ($child, $members, $rightsByPerson, $profiles, $currentDocuments, $accepted): array {
-                        $rights = $rightsByPerson->get($child->id.':'.$adult->id);
-                        $profile = $profiles->get($adult->id);
+            'children' => $site->children()->with('adults')->orderBy('name')->get()->map(fn (Child $child): array => [
+                'id' => $child->id, 'uuid' => $child->uuid, 'name' => $child->name, 'is_active' => $child->getRelation('pivot')->getAttribute('is_active'),
+                'adults' => $child->adults->whereIn('id', $members->modelKeys())->map(function (Adult $adult) use ($child, $members, $rightsByPerson, $profiles, $currentDocuments, $accepted): array {
+                    $rights = $rightsByPerson->get($child->id.':'.$adult->id);
+                    $profile = $profiles->get($adult->id);
 
-                        return ['id' => $adult->id, 'name' => $adult->name, 'email' => $adult->email, 'relationship' => $adult->getRelation('pivot')->getAttribute('relationship'),
-                            'authorised_to_collect' => $adult->getRelation('pivot')->getAttribute('authorised_to_collect'),
-                            'is_linked' => $rights->is_linked ?? true,
-                            'is_manager' => $rights->is_manager ?? false, 'document_responsible' => $rights->document_responsible ?? false,
-                            'access_suspended' => $members->get($adult->id)?->getRelation('pivot')->getAttribute('access_suspended') ?? false,
-                            'access_id' => $profile?->id,
-                            'outstanding_documents' => $profile && $rights?->document_responsible
-                                ? $this->outstandingTitles($currentDocuments, array_values($accepted->get($profile->id, collect())->pluck('document_version_id')->all())) : [],
-                        ];
-                    })->values()->all(),
-                ];
-            }),
+                    return ['id' => $adult->id, 'name' => $adult->name, 'email' => $adult->email, 'relationship' => $adult->getRelation('pivot')->getAttribute('relationship'),
+                        'authorised_to_collect' => $adult->getRelation('pivot')->getAttribute('authorised_to_collect'),
+                        'is_linked' => $rights->is_linked ?? true,
+                        'is_manager' => $rights->is_manager ?? false, 'document_responsible' => $rights->document_responsible ?? false,
+                        'access_suspended' => $members->get($adult->id)?->getRelation('pivot')->getAttribute('access_suspended') ?? false,
+                        'access_id' => $profile?->id,
+                        'outstanding_documents' => $profile && $rights?->document_responsible
+                            ? $this->outstandingTitles($currentDocuments, array_values($accepted->get($profile->id, collect())->pluck('document_version_id')->all())) : [],
+                    ];
+                })->values()->all(),
+            ]),
         ]);
     }
 

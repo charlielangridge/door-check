@@ -57,7 +57,7 @@ class AdultAccessController extends Controller
                 Site::query()->whereKey($link->site_id)->lockForUpdate()->firstOrFail();
                 $link = AdultAccessLink::query()->lockForUpdate()->findOrFail($link->id);
                 abort_unless($link->isUsable(), 410);
-                $documents->accept($link->access, Site::query()->findOrFail($link->site_id), array_values(array_map('intval', $data['documents'] ?? [])));
+                $documents->accept($link->access, Site::query()->findOrFail($link->site_id), array_values(array_map(intval(...), $data['documents'] ?? [])));
                 $link->update(['used_at' => now()]);
                 $request->session()->forget('adult_document_links.'.$link->uuid);
             });
